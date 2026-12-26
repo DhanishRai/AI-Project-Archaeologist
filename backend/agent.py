@@ -395,7 +395,13 @@ def investigate_repository(
                     tool_call_id=tool_call_id,
                 )
             )
-            _emit({"event": "tool_end", "step": call_count, "tool_name": tool_name, "status": result.status})
+            _emit({
+                "event": "tool_end",
+                "step": call_count,
+                "tool_name": tool_name,
+                "status": result.status,
+                "summary": summary,
+            })
 
         if call_count >= state["max_tool_calls"]:
             status = "limit_reached"
