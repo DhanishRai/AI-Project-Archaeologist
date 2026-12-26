@@ -130,12 +130,11 @@ class RepositoryService:
                 kill_after_timeout=self.clone_timeout_seconds,
                 env={
                     "GIT_TERMINAL_PROMPT": "0",
-                    "GIT_CONFIG_PARAMETERS": "'submodule.recurse=false'",
+                    "GIT_ALLOW_PROTOCOL": "https",
+                    "GIT_CONFIG_PARAMETERS": "'submodule.recurse=false' 'protocol.file.allow=never'",
                 },
                 multi_options=[
                     "--no-recurse-submodules",
-                    "--config",
-                    "protocol.file.allow=never",
                 ],
             )
 

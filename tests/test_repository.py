@@ -181,3 +181,26 @@ class TestRepositoryCloning:
         assert "resource limit" in (result.error or "")
         assert list(tmp_path.iterdir()) == []
 
+    @patch("backend.services.repository_service.Repo.clone_from")
+    def test_clone_does_not_use_unsafe_config_cli_options(
+        self, mock_clone_from: MagicMock, tmp_path: Path
+    ) -> None:
+        mock_repo = MagicMock()
+        mock_repo.head.is_detached = False
+        mock_repo.active_branch.name = "main"
+        mock_repo.head.commit.hexsha = "abc123"
+        mock_clone_from.return_value = mock_repo
+
+        service = RepositoryService(workspace_dir=tmp_path)
+        result = service.clone_repository("https://github.com/octocat/Hello-World")
+
+        assert result.success is True
+        _, kwargs = mock_clone_from.call_args
+        assert not kwargs.get("allow_unsafe_options", False)
+        assert "--config" not in kwargs.get("multi_options", [])
+        assert "-c" not in kwargs.get("multi_options", [])
+        assert "--no-recurse-submodules" in kwargs.get("multi_options", [])
+        assert kwargs["env"]["GIT_ALLOW_PROTOCOL"] == "https"
+        assert "protocol.file.allow=never" in kwargs["env"]["GIT_CONFIG_PARAMETERS"]
+        assert "submodule.recurse=false" in kwargs["env"]["GIT_CONFIG_PARAMETERS"]
+
