@@ -1,8 +1,8 @@
-"""Pydantic schemas for repository validation and metadata."""
+"""Pydantic schemas for repository validation, metadata, and investigation tool results."""
 
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -35,4 +35,22 @@ class CloneResult(BaseModel):
     success: bool
     metadata: Optional[RepositoryMetadata] = None
     error: Optional[str] = None
+
+
+class EvidenceItem(BaseModel):
+    """A single piece of verifiable evidence collected by an investigation tool."""
+
+    source: str = Field(..., description="Relative file path, commit SHA, or component name")
+    detail: str = Field(..., description="Concise factual observation")
+    line: Optional[int] = Field(default=None, description="1-based line number if applicable")
+
+
+class ToolResult(BaseModel):
+    """Consistent structured result returned by all investigation tools."""
+
+    tool_name: str
+    status: Literal["success", "partial", "error"]
+    findings: Dict[str, Any] = Field(default_factory=dict)
+    evidence: List[EvidenceItem] = Field(default_factory=list)
+    errors: List[str] = Field(default_factory=list)
 
