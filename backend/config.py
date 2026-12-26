@@ -48,7 +48,7 @@ def load_settings() -> Settings:
         GEMINI_MODEL=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
         WORKSPACE_DIR=_resolve_workspace_dir(os.getenv("WORKSPACE_DIR", "workspace")),
         MAX_FILE_SIZE=_parse_positive_int("MAX_FILE_SIZE", 1_048_576),
-        MAX_TOOL_CALLS=_parse_positive_int("MAX_TOOL_CALLS", 25),
+        MAX_TOOL_CALLS=_parse_positive_int("MAX_TOOL_CALLS", 15),
     )
 
 
