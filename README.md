@@ -124,7 +124,7 @@ Edit `.env` (excluded from Git via `.gitignore`):
 | Variable | Description | Default |
 |---|---|---|
 | `GEMINI_API_KEY` | Google Gemini API key | *(empty — required for live LLM runs)* |
-| `GEMINI_MODEL` | Gemini model name | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Gemini model name | `gemini-3.5-flash-lite` |
 | `WORKSPACE_DIR` | Temporary clone workspace root | `workspace` |
 | `MAX_FILE_SIZE` | Max file size in bytes for reading/AST | `1048576` |
 | `MAX_TOOL_CALLS` | Max tool calls per investigation | `15` |

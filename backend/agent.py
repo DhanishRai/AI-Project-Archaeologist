@@ -62,6 +62,11 @@ class AgentState(TypedDict):
 def _classify_api_error(exc: Exception) -> str:
     msg = str(exc)
     lower = msg.lower()
+    if any(tok in lower for tok in ("404", "not_found", "not found", "no longer available", "not supported for generatecontent")):
+        return (
+            f"Configured Gemini model '{GEMINI_MODEL}' is unavailable or not found. "
+            f"Update GEMINI_MODEL in .env to a supported model. Details: {msg}"
+        )
     if any(tok in lower for tok in ("api_key", "api key", "permission", "unauthorized", "401", "403", "invalid argument")):
         return f"Gemini authentication or credential error: {msg}"
     if any(tok in lower for tok in ("429", "quota", "rate limit", "resourceexhausted")):
@@ -155,17 +160,8 @@ def _build_fallback_report(
     has_evidence = len(collected_evidence) > 0
     report_status = "partial" if has_evidence else "failed"
 
+    # Do not report investigation/API/model errors as technical problems in the repository.
     findings: List[TechnicalFinding] = []
-    if errors:
-        findings.append(
-            TechnicalFinding(
-                title="Investigation interrupted or degraded",
-                description="; ".join(errors),
-                status="confirmed",
-                severity="high",
-                evidence=collected_evidence[:5],
-            )
-        )
 
     roadmap: List[RecoveryTask] = [
         RecoveryTask(
@@ -191,7 +187,7 @@ def _build_fallback_report(
         development_timeline=[],
         technical_findings=findings,
         evidence_references=collected_evidence[:30],
-        current_project_limitations=["Automated synthesis could not complete."],
+        current_project_limitations=[],
         prioritized_recovery_roadmap=roadmap,
         investigation_limitations=limitations,
         tool_calls_executed=tool_call_count,

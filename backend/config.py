@@ -45,7 +45,7 @@ def load_settings() -> Settings:
     """Load and validate configuration from environment variables."""
     return Settings(
         GEMINI_API_KEY=os.getenv("GEMINI_API_KEY", "").strip(),
-        GEMINI_MODEL=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+        GEMINI_MODEL=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
         WORKSPACE_DIR=_resolve_workspace_dir(os.getenv("WORKSPACE_DIR", "workspace")),
         MAX_FILE_SIZE=_parse_positive_int("MAX_FILE_SIZE", 1_048_576),
         MAX_TOOL_CALLS=_parse_positive_int("MAX_TOOL_CALLS", 15),

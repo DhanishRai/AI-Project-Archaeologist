@@ -214,5 +214,19 @@ class TestInvestigationAgent:
 
         report = investigate_repository(meta)
         assert report.status == "failed"
+        assert report.technical_findings == []
         assert any("GEMINI_API_KEY" in lim for lim in report.investigation_limitations)
+
+    def test_unavailable_model_error_is_not_reported_as_repo_finding(self, tmp_path: Path) -> None:
+        _, meta = _make_sample_repo(tmp_path)
+
+        responses = [
+            RuntimeError("404 NOT_FOUND: gemini-2.5-flash is no longer available to new users."),
+        ]
+        fake_llm = _FakeGeminiLLM(responses=responses, structured_report=_valid_report())
+
+        report = investigate_repository(meta, llm=fake_llm)
+        assert report.status == "failed"
+        assert report.technical_findings == []
+        assert any("unavailable or not found" in lim.lower() for lim in report.investigation_limitations)
 
