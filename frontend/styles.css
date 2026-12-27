@@ -1,0 +1,129 @@
+/* Neo-Brutalism Developer Utility Theme for AI Project Archaeologist */
+
+.stApp {
+    background-color: #FAF7F0;
+    color: #111111;
+}
+
+section[data-testid="stSidebar"] {
+    background-color: #FFFFFF;
+    border-right: 3px solid #111111;
+}
+
+h1, h2, h3, h4 {
+    color: #111111 !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+}
+
+div.stButton > button,
+div.stDownloadButton > button {
+    border: 2.5px solid #111111 !important;
+    border-radius: 2px !important;
+    box-shadow: 4px 4px 0px #111111 !important;
+    font-weight: 700 !important;
+    color: #111111 !important;
+    padding: 0.45rem 1rem !important;
+}
+
+div.stButton > button[kind="primary"] {
+    background-color: #FFDC58 !important;
+}
+
+div.stButton > button[kind="secondary"],
+div.stDownloadButton > button {
+    background-color: #FFFFFF !important;
+}
+
+div.stButton > button:active,
+div.stDownloadButton > button:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0px #111111 !important;
+}
+
+div[data-testid="stTextInput"] input {
+    border: 2.5px solid #111111 !important;
+    border-radius: 2px !important;
+    background-color: #FFFFFF !important;
+    color: #111111 !important;
+}
+
+div[data-testid="stExpander"] {
+    border: 2.5px solid #111111 !important;
+    border-radius: 2px !important;
+    background-color: #FFFFFF !important;
+    box-shadow: 4px 4px 0px #111111 !important;
+    margin-bottom: 0.75rem;
+}
+
+.nb-card {
+    background: #FFFFFF;
+    border: 2.5px solid #111111;
+    border-radius: 2px;
+    box-shadow: 4px 4px 0px #111111;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.9rem;
+}
+
+.nb-card-yellow {
+    background: #FFDC58;
+    border: 2.5px solid #111111;
+    border-radius: 2px;
+    box-shadow: 4px 4px 0px #111111;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.9rem;
+}
+
+.nb-card-blue {
+    background: #DBEAFE;
+    border: 2.5px solid #111111;
+    border-radius: 2px;
+    box-shadow: 4px 4px 0px #111111;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.9rem;
+}
+
+.nb-badge {
+    display: inline-block;
+    border: 2px solid #111111;
+    border-radius: 2px;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-right: 0.35rem;
+    font-family: monospace;
+}
+
+.nb-chip {
+    display: inline-block;
+    background: #FAF7F0;
+    border: 2px solid #111111;
+    border-radius: 2px;
+    padding: 0.18rem 0.55rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-family: monospace;
+    margin: 0.15rem 0.3rem 0.15rem 0;
+}
+
+.nb-muted {
+    color: #374151;
+    font-size: 0.9rem;
+}
+
+.nb-hero-title {
+    font-size: 2.4rem;
+    font-weight: 900;
+    line-height: 1.1;
+    margin: 0.35rem 0 0.75rem 0;
+    color: #111111;
+}
+
+.nb-hero-sub {
+    font-size: 1.1rem;
+    line-height: 1.5;
+    color: #1F2937;
+    margin-bottom: 1rem;
+}
+

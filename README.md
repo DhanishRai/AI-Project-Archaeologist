@@ -31,14 +31,16 @@ Developers frequently inherit or revisit paused, undocumented, or partially impl
 
 ```mermaid
 flowchart LR
-    User["User (GitHub HTTPS URL)"] --> UI["Streamlit Frontend (frontend/app.py)"]
+    User["User (GitHub HTTPS URL)"] --> Landing["Neo-Brutalist Landing Page"]
+    Landing --> UI["10-Section Dashboard (frontend/app.py)"]
     UI --> RepoSvc["RepositoryService (GitPython Clone + Limits)"]
     RepoSvc --> Workspace["Isolated Workspace (workspace/<id>)"]
-    UI --> Agent["LangGraph Single Agent (backend/agent.py)"]
-    Agent --> Gemini["Gemini API (ChatGoogleGenerativeAI)"]
-    Agent --> Tools["6 Read-Only Investigation Tools (backend/tools/)"]
+    UI --> Agent1["Agent 1: Repository Investigation Agent (backend/agent.py)"]
+    Agent1 --> Tools["6 Read-Only Investigation Tools (Cached)"]
     Tools --> Workspace
-    Agent --> Report["Validated InvestigationReport (Pydantic)"]
+    Agent1 --> Agent2["Agent 2: Project Improvement Agent (backend/improvement_agent.py)"]
+    Agent2 -. "Optional Limited Verification" .-> Tools
+    Agent2 --> Report["10-Section InvestigationReport (Sections A-J)"]
     Report --> UI
     UI --> Export["Markdown & JSON Export"]
     UI --> Cleanup["Workspace Cleanup"]
@@ -54,6 +56,7 @@ AI-Project-Archaeologist/
 │   ├── __init__.py
 │   ├── agent.py
 │   ├── config.py
+│   ├── improvement_agent.py
 │   ├── prompts.py
 │   ├── schemas.py
 │   ├── services/
@@ -72,7 +75,9 @@ AI-Project-Archaeologist/
 │   └── DEMONSTRATION.md
 ├── frontend/
 │   ├── app.py
-│   └── components.py
+│   ├── components.py
+│   ├── landing.py
+│   └── styles.css
 ├── tests/
 │   ├── test_agent.py
 │   ├── test_e2e_scenarios.py
@@ -88,9 +93,12 @@ AI-Project-Archaeologist/
 └── requirements.txt
 ```
 
-## Single Agent & Six Investigation Tools
+## Two-Agent System & Six Investigation Tools
 
-The system uses **one** LangGraph agent (`investigate_repository` in `backend/agent.py`) that dynamically selects from an allowlist of **six** workspace-bound tools:
+The system uses a **two-agent LangGraph workflow** (`backend/agent.py` + `backend/improvement_agent.py`) sharing one `AgentState` and one workspace-bound allowlist of **six** read-only tools with per-investigation caching:
+
+- **Agent 1 — Repository Investigation Agent** (`backend/agent.py`): Scans structure, prioritizes `README.md`, manifests, and entrypoints, inspects Git history, detects languages/frameworks, identifies bugs/loopholes/incomplete features, and summarizes verifiable `Agent1Findings`.
+- **Agent 2 — Project Improvement Agent** (`backend/improvement_agent.py`): Reviews Agent 1's findings, optionally runs a limited verification pass (`max_verification_calls=3`), translates technical issues into simple everyday English, recommends categorized improvements and feature ideas, and synthesizes the phased `InvestigationReport` (Sections A–J).
 
 1. **`repository_scanner`** (`backend/tools/repository_scanner.py`): Scans directory layout, counts non-binary files/directories, excludes noise (`.git`, `node_modules`, `.venv`, caches, build artifacts), and detects languages and frameworks.
 2. **`file_reader`** (`backend/tools/file_reader.py`): Reads relative text files with 1-based line numbers, enforces size/line/character limits, blocks secret files (`.env`, private keys), prevents path traversal/escaping symlinks, and redacts recognizable credentials.

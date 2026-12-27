@@ -31,10 +31,14 @@ def check_python_syntax(
     valid_files = 0
     syntax_errors: List[Dict[str, object]] = []
     skipped_files: List[Dict[str, object]] = []
+    unsupported_extensions: set[str] = set()
     evidence: List[EvidenceItem] = []
 
     for file_path in iter_safe_repo_files(root, max_files=2000):
-        if file_path.suffix.lower() != ".py":
+        suffix = file_path.suffix.lower()
+        if suffix != ".py":
+            if suffix in {".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".rb", ".php", ".cs", ".cpp", ".c"}:
+                unsupported_extensions.add(suffix)
             continue
 
         rel_path = file_path.relative_to(root).as_posix()
@@ -89,6 +93,12 @@ def check_python_syntax(
             )
         )
 
+    limitation_note = (
+        f"Static AST syntax checking only supports Python files; skipped non-Python extensions: {', '.join(sorted(unsupported_extensions))}."
+        if unsupported_extensions
+        else ""
+    )
+
     return ToolResult(
         tool_name="syntax_checker",
         status="success",
@@ -98,6 +108,8 @@ def check_python_syntax(
             "syntax_error_count": len(syntax_errors),
             "syntax_errors": syntax_errors,
             "skipped_files": skipped_files,
+            "unsupported_extensions": sorted(unsupported_extensions),
+            "limitation_note": limitation_note,
         },
         evidence=evidence,
     )

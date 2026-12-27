@@ -46,7 +46,9 @@ class _FakeGeminiLLM:
         return self
 
     def invoke(self, messages: List[Any]) -> AIMessage:
-        self.seen_tool_messages = [m for m in messages if isinstance(m, ToolMessage)]
+        for m in messages:
+            if isinstance(m, ToolMessage) and m not in self.seen_tool_messages:
+                self.seen_tool_messages.append(m)
         if not self._responses:
             return AIMessage(content="Investigation complete.")
         next_item = self._responses.pop(0)
@@ -137,6 +139,8 @@ class TestInvestigationAgent:
 
         assert set(fake_llm.bound_tool_names) == set(ALLOWED_TOOL_NAMES)
         assert report.status == "completed"
+        assert report.agent1_status == "completed"
+        assert report.agent2_status == "completed"
         assert report.project_name == "sample_project"
         assert report.tool_calls_executed == 2
         assert len(fake_llm.seen_tool_messages) == 2
@@ -148,6 +152,37 @@ class TestInvestigationAgent:
         tool_names_executed = [e["tool_name"] for e in events if e.get("event") == "tool_end"]
         assert tool_names_executed == ["repository_scanner", "file_reader"]
         assert any(e.get("event") == "report_ready" for e in events)
+
+    def test_tool_caching_and_agent2_limited_verification(self, tmp_path: Path) -> None:
+        _, meta = _make_sample_repo(tmp_path)
+        events: List[dict] = []
+
+        responses = [
+            # Agent 1 calls repository_scanner twice with identical args -> second is cached
+            AIMessage(content="", tool_calls=[{"id": "c1", "name": "repository_scanner", "args": {}}]),
+            AIMessage(content="", tool_calls=[{"id": "c2", "name": "repository_scanner", "args": {}}]),
+            AIMessage(content="Agent 1 done."),
+            # Agent 2 requests one verification call, then finishes
+            AIMessage(content="", tool_calls=[{"id": "v1", "name": "syntax_checker", "args": {}}]),
+            AIMessage(content="Agent 2 done."),
+        ]
+        fake_llm = _FakeGeminiLLM(responses=responses, structured_report=_valid_report())
+
+        report = investigate_repository(
+            meta,
+            progress_callback=events.append,
+            llm=fake_llm,
+            max_tool_calls=10,
+            max_verification_calls=2,
+        )
+        assert report.status == "completed"
+        assert report.tool_calls_executed == 3
+        statuses = [(e["agent"], e["tool_name"], e["status"]) for e in events if e.get("event") == "tool_end"]
+        assert statuses == [
+            ("investigation_agent", "repository_scanner", "success"),
+            ("investigation_agent", "repository_scanner", "cached"),
+            ("improvement_agent", "syntax_checker", "success"),
+        ]
 
     def test_blocks_unlisted_tool_calls(self, tmp_path: Path) -> None:
         _, meta = _make_sample_repo(tmp_path)

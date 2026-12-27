@@ -79,14 +79,29 @@ _FRAMEWORK_SIGNATURES: Dict[str, str] = {
     "django": "Django",
     "langgraph": "LangGraph",
     "langchain": "LangChain",
+    "openai": "OpenAI SDK",
+    "anthropic": "Anthropic SDK",
+    "google-genai": "Google GenAI SDK",
     "pytest": "Pytest",
     "pydantic": "Pydantic",
     "react": "React",
     "next": "Next.js",
     "express": "Express",
     "vue": "Vue",
+    "vite": "Vite",
     "tailwindcss": "Tailwind CSS",
     "sqlalchemy": "SQLAlchemy",
+    "prisma": "Prisma",
+    "mongoose": "Mongoose",
+    "psycopg2": "PostgreSQL (psycopg2)",
+    "redis": "Redis",
+    "torch": "PyTorch",
+    "tensorflow": "TensorFlow",
+    "scikit-learn": "scikit-learn",
+    "pandas": "Pandas",
+    "numpy": "NumPy",
+    "jest": "Jest",
+    "vitest": "Vitest",
 }
 
 
@@ -174,6 +189,8 @@ def scan_repository(repo_path: str | Path, *, max_files: int = 2000, max_listed_
     entry_points: List[str] = []
     sample_files: List[str] = []
     manifest_paths: List[Path] = []
+    top_level_folders: List[str] = []
+    test_file_count = 0
     truncated = False
 
     stack: List[Path] = [root]
@@ -192,6 +209,8 @@ def scan_repository(repo_path: str | Path, *, max_files: int = 2000, max_listed_
                 if is_excluded_dir(entry.name):
                     continue
                 total_dirs += 1
+                if current == root:
+                    top_level_folders.append(entry.name)
                 subdirs.append(entry)
             elif entry.is_file():
                 if is_binary_extension(entry):
@@ -211,6 +230,16 @@ def scan_repository(repo_path: str | Path, *, max_files: int = 2000, max_listed_
                     language_counts[_LANGUAGE_BY_EXT[ext]] += 1
 
                 name_lower = entry.name.lower()
+                if (
+                    "/tests/" in f"/{rel.lower()}"
+                    or "/test/" in f"/{rel.lower()}"
+                    or "/__tests__/" in f"/{rel.lower()}"
+                    or name_lower.startswith("test_")
+                    or ".test." in name_lower
+                    or ".spec." in name_lower
+                ):
+                    test_file_count += 1
+
                 if name_lower in _IMPORTANT_CONFIG_NAMES or rel.startswith(".github/workflows/"):
                     important_configs.append(rel)
                     if name_lower in {"requirements.txt", "pyproject.toml", "package.json"}:
@@ -229,6 +258,12 @@ def scan_repository(repo_path: str | Path, *, max_files: int = 2000, max_listed_
 
     frameworks, manifest_evidence = _detect_frameworks_from_manifests(root, manifest_paths)
     primary_languages = [lang for lang, _count in language_counts.most_common()]
+    non_python_langs = [lang for lang in primary_languages if lang != "Python"]
+    unsupported_checks: List[str] = []
+    if non_python_langs:
+        unsupported_checks.append(
+            f"Static AST syntax checking only supports Python; {', '.join(non_python_langs)} files are analyzed via manifests and text search."
+        )
 
     evidence: List[EvidenceItem] = [
         EvidenceItem(
@@ -246,12 +281,15 @@ def scan_repository(repo_path: str | Path, *, max_files: int = 2000, max_listed_
         "directory_count": total_dirs,
         "file_count": total_files,
         "excluded_binary_count": excluded_binary_count,
+        "top_level_folders": sorted(top_level_folders),
+        "test_file_count": test_file_count,
         "primary_languages": primary_languages,
         "language_file_counts": dict(language_counts.most_common()),
         "detected_frameworks": frameworks,
         "important_config_files": sorted(important_configs),
         "entrypoint_candidates": sorted(entry_points),
         "files_preview": sample_files,
+        "unsupported_static_checks": unsupported_checks,
         "truncated": truncated,
     }
 
