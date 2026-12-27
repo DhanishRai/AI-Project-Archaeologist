@@ -12,10 +12,14 @@ from pydantic import ValidationError
 from backend.prompts import AGENT2_IMPROVEMENT_SYSTEM_PROMPT, AGENT2_REPORT_PROMPT
 from backend.schemas import (
     Agent1Findings,
+    CategorizedImprovements,
     EvidenceReference,
+    FeatureSuggestion,
     InvestigationReport,
     RecoveryTask,
+    RoadmapPhase,
     TechnicalFinding,
+    TimelineEvent,
     ToolExecutionRecord,
 )
 
@@ -131,7 +135,7 @@ def build_fallback_report(
         limitations.append(f"Completed {len(tool_history)} tool execution(s) before fallback.")
 
     struct = repository_structure or {}
-    return InvestigationReport(
+    fallback = InvestigationReport(
         status=report_status,
         project_name=project_name,
         project_purpose=(
@@ -145,6 +149,9 @@ def build_fallback_report(
             if agent1_findings and agent1_findings.repository_structure_summary
             else "Partial or unavailable; see collected evidence and investigation limitations."
         ),
+        directory_count=int(struct.get("directory_count", 0)),
+        file_count=int(struct.get("file_count", 0)),
+        files_preview=list(struct.get("files_preview", []))[:120],
         important_folders=list(struct.get("top_level_folders", [])),
         entry_points=list(struct.get("entrypoint_candidates", [])),
         implemented_features=list(agent1_findings.main_functionalities) if agent1_findings else [],
@@ -162,6 +169,144 @@ def build_fallback_report(
         tool_calls_executed=tool_call_count,
         tool_execution_history=tool_history,
     )
+    _merge_deterministic_evidence(fallback, repository_structure=struct)
+    return fallback
+
+
+def _merge_deterministic_evidence(
+    report: InvestigationReport,
+    *,
+    repository_structure: Dict[str, Any],
+    git_history: Optional[Dict[str, Any]] = None,
+    syntax_info: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Ensure deterministic tool facts (structure, Git timeline, syntax) are grounded in the report."""
+    struct = repository_structure or {}
+    if struct:
+        if not report.directory_count:
+            report.directory_count = int(struct.get("directory_count", 0))
+        if not report.file_count:
+            report.file_count = int(struct.get("file_count", 0))
+        if not report.files_preview:
+            report.files_preview = list(struct.get("files_preview", []))[:120]
+        if not report.important_folders:
+            report.important_folders = list(struct.get("top_level_folders", []))
+        if not report.entry_points:
+            report.entry_points = list(struct.get("entrypoint_candidates", []))
+        if not report.detected_technology_stack:
+            report.detected_technology_stack = list(struct.get("primary_languages", [])) + list(
+                struct.get("detected_frameworks", [])
+            )
+        for note in struct.get("unsupported_static_checks", []):
+            if note not in report.unsupported_analysis_notes:
+                report.unsupported_analysis_notes.append(note)
+
+    git_data = git_history or {}
+    if git_data:
+        if not report.development_timeline:
+            report.development_timeline = [
+                TimelineEvent(
+                    date=str(item.get("date", ""))[:10],
+                    commit_sha=item.get("sha"),
+                    summary=str(item.get("message", "")),
+                )
+                for item in git_data.get("timeline", [])
+            ]
+        if not report.frequently_modified_files:
+            report.frequently_modified_files = [
+                f"{item.get('file')} ({item.get('modification_count')} changes)"
+                for item in git_data.get("frequently_modified_files", [])
+            ]
+
+    syn_data = syntax_info or {}
+    if syn_data.get("limitation_note") and syn_data["limitation_note"] not in report.unsupported_analysis_notes:
+        report.unsupported_analysis_notes.append(syn_data["limitation_note"])
+
+    # Ensure Improvements, Feature Suggestions, and Recovery Roadmap are populated from real findings if LLM omitted them.
+    imp = report.categorized_improvements
+    has_any_imp = any([
+        imp.essential, imp.performance, imp.security, imp.architecture,
+        imp.code_quality, imp.user_experience, imp.testing, imp.documentation,
+    ])
+    if not has_any_imp:
+        for issue in report.detailed_issues:
+            if issue.priority in {"critical", "high"}:
+                imp.essential.append(f"{issue.problem}: {issue.recommended_solution}")
+            else:
+                imp.code_quality.append(f"{issue.problem}: {issue.recommended_solution}")
+        for loophole in report.loopholes_and_weaknesses:
+            cat_lower = loophole.category.lower()
+            if "security" in cat_lower or "auth" in cat_lower or "credential" in cat_lower:
+                imp.security.append(f"{loophole.title}: {loophole.recommendation}")
+            elif "test" in cat_lower:
+                imp.testing.append(f"{loophole.title}: {loophole.recommendation}")
+            elif "doc" in cat_lower:
+                imp.documentation.append(f"{loophole.title}: {loophole.recommendation}")
+            else:
+                imp.architecture.append(f"{loophole.title}: {loophole.recommendation}")
+        for arch_imp in report.architecture_improvements:
+            imp.architecture.append(arch_imp)
+
+    if not report.roadmap_phases:
+        if report.prioritized_recovery_roadmap:
+            for idx, task in enumerate(report.prioritized_recovery_roadmap, start=1):
+                report.roadmap_phases.append(
+                    RoadmapPhase(
+                        phase_number=idx,
+                        title=task.title,
+                        objective=task.reason,
+                        tasks=[task.title],
+                        relevant_files=[ev.source for ev in task.related_evidence[:3]],
+                        reason=task.reason,
+                        priority=task.priority,
+                        difficulty="medium",
+                        expected_outcome=f"Resolves: {task.title}",
+                    )
+                )
+        elif report.detailed_issues:
+            critical_tasks = [i.recommended_solution for i in report.detailed_issues if i.priority in {"critical", "high"}]
+            other_tasks = [i.recommended_solution for i in report.detailed_issues if i.priority not in {"critical", "high"}]
+            if critical_tasks:
+                report.roadmap_phases.append(
+                    RoadmapPhase(
+                        phase_number=1,
+                        title="Fix High-Priority Issues",
+                        objective="Address confirmed bugs and blocking problems first.",
+                        tasks=critical_tasks[:5],
+                        relevant_files=[ev.source for i in report.detailed_issues for ev in i.evidence[:1]][:5],
+                        reason="High-priority issues affect core reliability.",
+                        priority="high",
+                        difficulty="medium",
+                        expected_outcome="Core functionality works reliably.",
+                    )
+                )
+            if other_tasks:
+                report.roadmap_phases.append(
+                    RoadmapPhase(
+                        phase_number=len(report.roadmap_phases) + 1,
+                        title="Improve Code Quality & Completeness",
+                        objective="Finish incomplete features and clean up remaining items.",
+                        tasks=other_tasks[:5],
+                        relevant_files=[],
+                        reason="Completes the project for everyday use.",
+                        priority="medium",
+                        difficulty="low",
+                        expected_outcome="Cleaner, more maintainable codebase.",
+                    )
+                )
+
+    if not report.feature_suggestions and (report.potentially_incomplete_features or report.unfinished_areas):
+        candidates = report.potentially_incomplete_features or report.unfinished_areas
+        for item in candidates[:3]:
+            report.feature_suggestions.append(
+                FeatureSuggestion(
+                    name=f"Complete: {item[:60]}",
+                    description=f"Finish and expose the incomplete capability identified in the repository: {item}.",
+                    usefulness="Completes intended project functionality without adding unnecessary complexity.",
+                    difficulty="medium",
+                    integration_location=report.entry_points[0] if report.entry_points else "Repository source modules",
+                )
+            )
 
 
 def synthesize_final_report(
@@ -175,6 +320,8 @@ def synthesize_final_report(
     tool_call_count: int,
     max_tool_calls: int,
     repository_structure: Dict[str, Any],
+    git_history: Optional[Dict[str, Any]] = None,
+    syntax_info: Optional[Dict[str, Any]] = None,
     errors: List[str],
     status: str,
     agent1_status: str,
@@ -262,6 +409,13 @@ def synthesize_final_report(
         for note in repository_structure.get("unsupported_static_checks", []):
             if note not in report.unsupported_analysis_notes:
                 report.unsupported_analysis_notes.append(note)
+
+        _merge_deterministic_evidence(
+            report,
+            repository_structure=repository_structure,
+            git_history=git_history,
+            syntax_info=syntax_info,
+        )
 
         if tool_call_count >= max_tool_calls:
             lim_msg = f"Reached maximum tool call limit ({max_tool_calls})."

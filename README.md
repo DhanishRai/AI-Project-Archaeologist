@@ -144,6 +144,26 @@ Launch the Streamlit application from the project root:
 .venv/bin/streamlit run frontend/app.py
 ```
 
+## Streamlit Community Cloud Deployment
+
+1. Push the repository to GitHub (ensure `.env` and `.streamlit/secrets.toml` are **not** committed).
+2. In **Streamlit Community Cloud**, create a new app pointing to your repository:
+   - **Main file path**: `frontend/app.py`
+   - **Python version**: **3.11** or **3.12** (recommended on Streamlit Community Cloud; also tested locally on Python 3.14)
+   - `packages.txt` at the repository root automatically installs `git` for `GitPython`.
+   - `requirements.txt` installs all Python dependencies.
+3. In **App Settings → Secrets**, configure:
+   ```toml
+   GEMINI_API_KEY = "your_gemini_api_key"
+   GEMINI_MODEL = "gemini-3.5-flash-lite"
+   MAX_TOOL_CALLS = "15"
+   MAX_FILE_SIZE = "1048576"
+   ```
+4. **Public Deployment Risks & Mitigations**:
+   - **API Quota Abuse**: Bounded by `MAX_TOOL_CALLS=15`, `max_verification_calls=3`, and a server-side concurrency limit (`MAX_CONCURRENT_INVESTIGATIONS=2`). For public deployments, consider restricting app access or monitoring your Gemini API quota.
+   - **Oversized Repositories**: Clones are shallow (`depth=1`, `--no-recurse-submodules`), time-bounded (`60s`), and capped at `200 MB` with automatic cleanup in `finally`.
+   - **Untrusted Repository Contents**: Repository code is never executed or imported, secrets are redacted, and `GIT_ALLOW_PROTOCOL=https` blocks local/SSH transport.
+
 ## Testing Commands
 
 Run the complete automated test suite (uses mocked GitHub clones and mocked Gemini responses):

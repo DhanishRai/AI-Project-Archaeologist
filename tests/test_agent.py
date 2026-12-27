@@ -265,3 +265,14 @@ class TestInvestigationAgent:
         assert report.technical_findings == []
         assert any("unavailable or not found" in lim.lower() for lim in report.investigation_limitations)
 
+    def test_config_falls_back_to_streamlit_secrets(self, monkeypatch) -> None:
+        from unittest.mock import patch
+        import backend.config as cfg
+
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+        monkeypatch.delenv("GEMINI_MODEL", raising=False)
+        with patch("backend.config._get_streamlit_secret", side_effect=lambda k: "secret-key" if k == "GEMINI_API_KEY" else "gemini-3.5-flash-lite"):
+            loaded = cfg.load_settings()
+            assert loaded.GEMINI_API_KEY == "secret-key"
+            assert loaded.GEMINI_MODEL == "gemini-3.5-flash-lite"
+

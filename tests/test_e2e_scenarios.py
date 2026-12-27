@@ -242,8 +242,8 @@ def test_scenario_d_invalid_or_inaccessible_url_in_ui(tmp_path: Path) -> None:
     """Scenario D: Invalid or inaccessible repository URL handled cleanly in Streamlit UI."""
     at = AppTest.from_file(str(PROJECT_ROOT / "frontend" / "app.py")).run()
     at.button(key="landing_get_started").click().run()
-    at.sidebar.text_input(key="repo_url_input").set_value("file:///etc/passwd")
-    at.sidebar.button[1].click().run()
+    at.text_input(key="repo_url_input").set_value("file:///etc/passwd")
+    at.button(key="main_investigate").click().run()
 
     assert not at.exception
     assert at.session_state["investigation_status"] == "Error"

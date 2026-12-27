@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from pathlib import Path
 from typing import Annotated, Any, Callable, Dict, List, Optional, TypedDict
 
@@ -48,6 +50,8 @@ ALLOWED_TOOL_NAMES = frozenset({
 
 MAX_TOOL_RESULT_CHARS = 12_000
 DEFAULT_MAX_VERIFICATION_CALLS = 3
+MAX_CONCURRENT_INVESTIGATIONS = 2
+_INVESTIGATION_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_INVESTIGATIONS)
 
 _STAGE_BY_TOOL: Dict[str, str] = {
     "repository_scanner": "Understanding project structure",
@@ -65,6 +69,9 @@ class AgentState(TypedDict):
     repository_metadata: Dict[str, Any]
     detected_technologies: List[str]
     repository_structure: Dict[str, Any]
+    git_history: Dict[str, Any]
+    dependency_info: Dict[str, Any]
+    syntax_info: Dict[str, Any]
     agent1_findings: Optional[Agent1Findings]
     messages: Annotated[List[BaseMessage], add_messages]
     improvement_messages: Annotated[List[BaseMessage], add_messages]
@@ -198,6 +205,9 @@ def _execute_requested_tools(
     new_cache = dict(state["tool_cache"])
     new_activity = list(state["agent_activity"])
     repo_structure = dict(state["repository_structure"])
+    git_history = dict(state["git_history"])
+    dependency_info = dict(state["dependency_info"])
+    syntax_info = dict(state["syntax_info"])
     detected_tech = list(state["detected_technologies"])
     call_count = state["tool_call_count"]
     verif_count = state["verification_call_count"]
@@ -287,6 +297,7 @@ def _execute_requested_tools(
             })
             continue
 
+        t_start = time.perf_counter()
         try:
             result = tool_executors[tool_name](**safe_args)
         except Exception as exc:
@@ -295,6 +306,7 @@ def _execute_requested_tools(
                 status="error",
                 errors=[f"Tool execution failed: {exc}"],
             )
+        duration_ms = int((time.perf_counter() - t_start) * 1000)
 
         if tool_name == "repository_scanner" and result.status == "success":
             repo_structure = dict(result.findings)
@@ -304,9 +316,14 @@ def _execute_requested_tools(
                 | set(result.findings.get("detected_frameworks", []))
             )
         elif tool_name == "dependency_analyzer" and result.status in {"success", "partial"}:
+            dependency_info = dict(result.findings)
             detected_tech = sorted(
                 set(detected_tech) | set(result.findings.get("framework_packages", []))
             )
+        elif tool_name == "git_analyzer" and result.status in {"success", "partial"}:
+            git_history = dict(result.findings)
+        elif tool_name == "syntax_checker" and result.status == "success":
+            syntax_info = dict(result.findings)
 
         for ev in result.evidence:
             new_evidence.append(EvidenceReference(source=ev.source, line=ev.line, detail=ev.detail))
@@ -324,10 +341,11 @@ def _execute_requested_tools(
                 tool_name=tool_name,
                 arguments=safe_args,
                 status=result.status,
+                duration_ms=duration_ms,
                 summary=summary,
             )
         )
-        new_activity.append(f"[{agent_label}] `{tool_name}` -> {result.status}: {summary}")
+        new_activity.append(f"[{agent_label}] `{tool_name}` -> {result.status} ({duration_ms} ms): {summary}")
         new_messages.append(ToolMessage(content=payload, tool_call_id=tool_call_id))
         emit({
             "event": "tool_end",
@@ -335,6 +353,7 @@ def _execute_requested_tools(
             "agent": agent_label,
             "tool_name": tool_name,
             "status": result.status,
+            "duration_ms": duration_ms,
             "summary": summary,
         })
 
@@ -349,6 +368,9 @@ def _execute_requested_tools(
         "tool_execution_history": new_history,
         "agent_activity": new_activity,
         "repository_structure": repo_structure,
+        "git_history": git_history,
+        "dependency_info": dependency_info,
+        "syntax_info": syntax_info,
         "detected_technologies": detected_tech,
         "tool_call_count": call_count,
         "verification_call_count": verif_count,
@@ -583,6 +605,8 @@ def investigate_repository(
             tool_call_count=state["tool_call_count"],
             max_tool_calls=state["max_tool_calls"],
             repository_structure=state["repository_structure"],
+            git_history=state["git_history"],
+            syntax_info=state["syntax_info"],
             errors=state["errors"],
             status=state["status"],
             agent1_status=state["agent1_status"],
@@ -643,6 +667,9 @@ def investigate_repository(
         "repository_metadata": repo_meta,
         "detected_technologies": [],
         "repository_structure": {},
+        "git_history": {},
+        "dependency_info": {},
+        "syntax_info": {},
         "agent1_findings": None,
         "messages": [],
         "improvement_messages": [],
@@ -662,7 +689,25 @@ def investigate_repository(
         "final_report": None,
     }
 
-    final_state = graph.invoke(initial_state, config={"recursion_limit": recursion_limit})
+    if not _INVESTIGATION_SEMAPHORE.acquire(timeout=2):
+        busy_msg = (
+            "The server is currently handling the maximum number of concurrent investigations. "
+            "Please try again in a moment."
+        )
+        return build_fallback_report(
+            repo_meta=repo_meta,
+            collected_evidence=[],
+            tool_history=[],
+            tool_call_count=0,
+            errors=[busy_msg],
+            reason=busy_msg,
+        )
+
+    try:
+        final_state = graph.invoke(initial_state, config={"recursion_limit": recursion_limit})
+    finally:
+        _INVESTIGATION_SEMAPHORE.release()
+
     report = final_state.get("final_report")
     if isinstance(report, InvestigationReport):
         return report

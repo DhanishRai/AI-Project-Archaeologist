@@ -68,9 +68,9 @@ Ensure you populate:
 - Section D: `detailed_issues` (problem, simple_explanation, why_it_matters, evidence, recommended_solution, priority, status) and matching `technical_findings`.
 - Section E: `loopholes_and_weaknesses` (distinguishing `confirmed`, `potential_weakness`, and `improvement_opportunity`).
 - Section F: `lagging_areas` and `current_project_limitations`.
-- Section G: `categorized_improvements` (essential, performance, security, architecture, code_quality, user_experience, testing, documentation).
-- Section H: `feature_suggestions` (name, description, usefulness, difficulty, integration_location).
-- Section I: `roadmap_phases` (numbered phases with objective, tasks, relevant_files, reason, priority, difficulty, expected_outcome, order_note) and matching `prioritized_recovery_roadmap`.
+- Section G: `categorized_improvements` (essential, performance, security, architecture, code_quality, user_experience, testing, documentation) — ALWAYS include at least 2 concrete, repository-specific items across relevant categories.
+- Section H: `feature_suggestions` (name, description, usefulness, difficulty, integration_location) — ALWAYS include 2 to 4 practical feature ideas grounded in this repository's purpose.
+- Section I: `roadmap_phases` (numbered phases 1..N with objective, tasks, relevant_files, reason, priority, difficulty, expected_outcome, order_note) and matching `prioritized_recovery_roadmap` — ALWAYS include at least 2 ordered phases.
 - Section J: `development_timeline`, `frequently_modified_files`, `unfinished_areas`.
 - Coverage & Limits: `inspected_areas`, `uninspected_areas`, `unsupported_analysis_notes`, `investigation_limitations`.
 """

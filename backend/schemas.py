@@ -98,6 +98,7 @@ class ToolExecutionRecord(BaseModel):
     tool_name: str
     arguments: Dict[str, Any] = Field(default_factory=dict)
     status: Literal["success", "partial", "error", "blocked", "cached"]
+    duration_ms: Optional[int] = None
     summary: str
 
 
@@ -227,6 +228,9 @@ class InvestigationReport(BaseModel):
     technologies: List[TechnologyItem] = Field(default_factory=list)
     # Section C
     project_structure_summary: str = ""
+    directory_count: int = 0
+    file_count: int = 0
+    files_preview: List[str] = Field(default_factory=list)
     important_folders: List[str] = Field(default_factory=list)
     important_files: List[ImportantFileSummary] = Field(default_factory=list)
     entry_points: List[str] = Field(default_factory=list)

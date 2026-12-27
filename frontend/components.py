@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import html
+import json
 from pathlib import Path
 from typing import Any, Dict, List
 
 import streamlit as st
+import streamlit.components.v1 as st_components
 
 from backend.schemas import EvidenceReference, InvestigationReport
 
@@ -21,11 +23,36 @@ _SEVERITY_STYLES: Dict[str, tuple[str, str]] = {
 }
 
 
-def inject_neobrutalist_styles() -> None:
-    """Load the Neo-Brutalism stylesheet into Streamlit."""
+def inject_neobrutalist_styles(theme_mode: str = "light") -> None:
+    """Load the Neo-Brutalism stylesheet with Light or Dark CSS variables."""
+    if theme_mode == "dark":
+        theme_vars = """
+        :root {
+            --nb-bg: #141416;
+            --nb-surface: #1F1F24;
+            --nb-text: #F5F5F0;
+            --nb-muted: #D1D5DB;
+            --nb-border: #F5F5F0;
+            --nb-shadow: #000000;
+            --nb-accent-yellow: #FFDC58;
+            --nb-accent-blue: #93C5FD;
+        }
+        """
+    else:
+        theme_vars = """
+        :root {
+            --nb-bg: #FAF7F0;
+            --nb-surface: #FFFFFF;
+            --nb-text: #111111;
+            --nb-muted: #374151;
+            --nb-border: #111111;
+            --nb-shadow: #111111;
+            --nb-accent-yellow: #FFDC58;
+            --nb-accent-blue: #DBEAFE;
+        }
+        """
     css = _STYLES_PATH.read_text(encoding="utf-8") if _STYLES_PATH.exists() else ""
-    if css:
-        st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+    st.markdown(f"<style>{theme_vars}\n{css}</style>", unsafe_allow_html=True)
 
 
 def _badge_html(label: str, *, bg: str = "#FAF7F0", fg: str = "#111111") -> str:
@@ -57,9 +84,7 @@ def report_to_markdown(report: InvestigationReport) -> str:
         lines.append(f"**Who might use it:** {report.target_users}")
 
     lines.extend(["", "### Main Functionalities"])
-    lines.extend(
-        f"- {item}" for item in (report.implemented_features or ["None documented."])
-    )
+    lines.extend(f"- {item}" for item in (report.implemented_features or ["None documented."]))
 
     lines.extend(["", "## B. Technology Stack"])
     if report.technologies:
@@ -179,8 +204,7 @@ def report_to_json(report: InvestigationReport) -> str:
 
 
 def render_overview_section(report: InvestigationReport) -> None:
-    """Render Overview view (Section A + key findings at a glance)."""
-    st.header("Overview")
+    """Render Overview view (Section A + important findings + recommended next steps)."""
     status_bg = "#A7F3D0" if report.status == "completed" else ("#FFDC58" if report.status == "partial" else "#FCA5A5")
     st.markdown(
         f'<div class="nb-card">'
@@ -188,7 +212,7 @@ def render_overview_section(report: InvestigationReport) -> None:
         f'{_badge_html(f"Stage: {report.development_stage or "Unknown"}", bg="#DBEAFE")}'
         f'{_badge_html(f"Tool Calls: {report.tool_calls_executed}", bg="#FAF7F0")}'
         f'<h2 style="margin:0.5rem 0 0.25rem 0;">{html.escape(report.project_name)}</h2>'
-        f'<p style="margin:0 0 0.45rem 0;">{html.escape(report.project_purpose)}</p>'
+        f'<p style="margin:0;">{html.escape(report.project_purpose)}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -202,29 +226,39 @@ def render_overview_section(report: InvestigationReport) -> None:
     with c2:
         if report.target_users:
             st.markdown(f"**Who Might Use It**\n\n{report.target_users}")
-        st.markdown("**Main Functionalities**")
+        st.markdown("**Main Features**")
         if report.implemented_features:
             for feat in report.implemented_features:
                 st.markdown(f"- {feat}")
         else:
             st.caption("None documented.")
 
-    st.subheader("Important Findings at a Glance")
-    issues_count = len(report.detailed_issues) or len(report.technical_findings)
-    loopholes_count = len(report.loopholes_and_weaknesses)
-    phases_count = len(report.roadmap_phases) or len(report.prioritized_recovery_roadmap)
-    m1, m2, m3 = st.columns(3)
-    with m1:
-        st.markdown(f'<div class="nb-card-yellow"><strong>{issues_count}</strong><br>Issues Found</div>', unsafe_allow_html=True)
-    with m2:
-        st.markdown(f'<div class="nb-card-blue"><strong>{loopholes_count}</strong><br>Weaknesses &amp; Loopholes</div>', unsafe_allow_html=True)
-    with m3:
-        st.markdown(f'<div class="nb-card"><strong>{phases_count}</strong><br>Roadmap Items/Phases</div>', unsafe_allow_html=True)
+    col_left, col_right = st.columns(2)
+    with col_left:
+        st.subheader("Important Findings")
+        if report.detailed_issues:
+            for issue in report.detailed_issues[:5]:
+                st.markdown(f"- **[{issue.priority.upper()}] {issue.problem}**: {issue.simple_explanation}")
+        elif report.technical_findings:
+            for finding in report.technical_findings[:5]:
+                st.markdown(f"- **[{finding.severity.upper()}] {finding.title}**: {finding.description}")
+        else:
+            st.caption("No confirmed issues recorded.")
+
+    with col_right:
+        st.subheader("Recommended Next Steps")
+        if report.roadmap_phases:
+            for phase in report.roadmap_phases[:3]:
+                st.markdown(f"- **Phase {phase.phase_number} ({phase.priority.upper()}):** {phase.title} — {phase.objective}")
+        elif report.prioritized_recovery_roadmap:
+            for task in report.prioritized_recovery_roadmap[:3]:
+                st.markdown(f"- **[{task.priority.upper()}] {task.title}**: {task.reason}")
+        else:
+            st.caption("No recovery steps generated.")
 
 
 def render_tech_stack_section(report: InvestigationReport) -> None:
     """Render Tech Stack view (Section B)."""
-    st.header("Tech Stack")
     if report.technologies:
         for tech in report.technologies:
             ev_text = f"<br><span class='nb-muted'>Evidence: {html.escape(tech.evidence)}</span>" if tech.evidence else ""
@@ -243,13 +277,210 @@ def render_tech_stack_section(report: InvestigationReport) -> None:
         st.caption("No technologies detected from repository evidence.")
 
 
-def render_repository_explorer_section(report: InvestigationReport) -> None:
-    """Render Repository Explorer view (Section C)."""
-    st.header("Repository Explorer")
+def _build_interactive_architecture_html(report: InvestigationReport, theme_mode: str = "light") -> str:
+    """Build an interactive Neo-Brutalist folder/file architecture diagram in HTML/SVG/JS."""
+    is_dark = theme_mode == "dark"
+    bg = "#141416" if is_dark else "#FAF7F0"
+    surface = "#1F1F24" if is_dark else "#FFFFFF"
+    text = "#F5F5F0" if is_dark else "#111111"
+    muted = "#D1D5DB" if is_dark else "#4B5563"
+    border = "#F5F5F0" if is_dark else "#111111"
+    shadow = "#000000" if is_dark else "#111111"
+    folder_bg = "#93C5FD" if is_dark else "#DBEAFE"
+
+    file_meta_map: Dict[str, Dict[str, str]] = {}
+    for item in report.important_files:
+        file_meta_map[item.path] = {"role": item.role, "description": item.description}
+
+    folders_dict: Dict[str, List[str]] = {}
+    all_paths = list(report.files_preview)
+    for ep in report.entry_points:
+        if ep not in all_paths:
+            all_paths.append(ep)
+    for item in report.important_files:
+        if item.path not in all_paths:
+            all_paths.append(item.path)
+
+    for path in sorted(set(all_paths)):
+        if "/" in path:
+            top_folder = path.split("/", 1)[0]
+            folders_dict.setdefault(top_folder, []).append(path)
+        else:
+            folders_dict.setdefault("(root)", []).append(path)
+
+    for folder in report.important_folders:
+        folders_dict.setdefault(folder, [])
+
+    diagram_data = {
+        "projectName": report.project_name,
+        "fileCount": report.file_count or len(all_paths),
+        "dirCount": report.directory_count or max(0, len([k for k in folders_dict if k != "(root)"])),
+        "entryPoints": list(report.entry_points),
+        "folders": [
+            {"name": k, "files": v}
+            for k, v in sorted(folders_dict.items(), key=lambda x: (x[0] != "(root)", x[0]))
+        ],
+        "fileMeta": file_meta_map,
+        "communication": report.component_communication or "Click any folder to expand its files, or click a file to inspect its role.",
+    }
+
+    data_json = json.dumps(diagram_data).replace("</", "<\\/")
+    return f"""
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
+  body {{ margin: 0; padding: 12px; background: {bg}; color: {text}; }}
+  .toolbar {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }}
+  .btn {{ background: {surface}; color: {text}; border: 2px solid {border}; padding: 5px 10px; font-weight: 700; font-size: 12px; cursor: pointer; box-shadow: 2px 2px 0 {shadow}; transition: transform .12s ease, box-shadow .12s ease; }}
+  .btn:hover {{ transform: translate(-1px, -1px); box-shadow: 4px 4px 0 {shadow}; }}
+  .btn-yellow {{ background: #FFDC58; color: #111111; }}
+  .root-wrap {{ display: flex; flex-direction: column; align-items: center; }}
+  .root-node {{ background: #FFDC58; color: #111111; border: 2.5px solid {border}; box-shadow: 4px 4px 0 {shadow}; padding: 10px 18px; font-weight: 900; font-size: 15px; text-align: center; }}
+  .root-sub {{ font-size: 11px; font-weight: 700; margin-top: 3px; font-family: monospace; }}
+  .stem {{ width: 3px; height: 20px; background: {border}; }}
+  .hbar {{ width: 86%; height: 3px; background: {border}; margin-bottom: 14px; }}
+  .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; width: 100%; align-items: start; }}
+  .folder-card {{ background: {surface}; border: 2.5px solid {border}; box-shadow: 4px 4px 0 {shadow}; transition: transform .14s ease, box-shadow .14s ease; }}
+  .folder-card:hover {{ transform: translate(-2px, -2px); box-shadow: 6px 6px 0 {shadow}; }}
+  .folder-hdr {{ background: {folder_bg}; color: #111111; border-bottom: 2px solid {border}; padding: 8px 10px; font-weight: 800; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none; }}
+  .folder-count {{ background: #FFDC58; color: #111111; border: 1.5px solid #111111; padding: 1px 6px; font-size: 11px; font-family: monospace; }}
+  .file-list {{ padding: 6px; display: flex; flex-direction: column; gap: 5px; }}
+  .file-list.collapsed {{ display: none; }}
+  .file-item {{ background: {bg}; color: {text}; border: 1.5px solid {border}; padding: 5px 8px; font-size: 12px; font-family: monospace; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px; transition: transform .1s ease, background .1s ease; }}
+  .file-item:hover {{ transform: translate(-1px, -1px); background: #FFDC58; color: #111111; }}
+  .file-item.selected {{ background: #FFDC58; color: #111111; font-weight: 800; }}
+  .ep-tag {{ background: #A7F3D0; color: #111111; border: 1.5px solid #111111; padding: 0 4px; font-size: 10px; font-weight: 800; }}
+  .inspector {{ margin-top: 14px; background: {surface}; border: 2.5px solid {border}; box-shadow: 4px 4px 0 {shadow}; padding: 10px 12px; }}
+  .inspector-title {{ font-weight: 800; font-size: 13px; margin-bottom: 4px; }}
+  .inspector-body {{ font-size: 12.5px; color: {muted}; line-height: 1.4; }}
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div style="font-weight:800;font-size:13px;">Interactive Architecture &amp; File Explorer</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-yellow" onclick="toggleAll(true)">Expand All</button>
+      <button class="btn" onclick="toggleAll(false)">Collapse All</button>
+    </div>
+  </div>
+  <div class="root-wrap">
+    <div class="root-node">
+      <div id="rootName"></div>
+      <div class="root-sub" id="rootStats"></div>
+    </div>
+    <div class="stem"></div>
+    <div class="hbar"></div>
+    <div class="grid" id="folderGrid"></div>
+  </div>
+  <div class="inspector">
+    <div class="inspector-title" id="inspTitle">Node Inspector</div>
+    <div class="inspector-body" id="inspBody"></div>
+  </div>
+<script>
+  const DATA = {data_json};
+  document.getElementById("rootName").textContent = DATA.projectName;
+  document.getElementById("rootStats").textContent = DATA.fileCount + " files · " + DATA.dirCount + " folders";
+  document.getElementById("inspBody").textContent = DATA.communication;
+
+  const grid = document.getElementById("folderGrid");
+  const entrySet = new Set(DATA.entryPoints || []);
+
+  function render() {{
+    grid.innerHTML = "";
+    DATA.folders.forEach((folder, idx) => {{
+      const card = document.createElement("div");
+      card.className = "folder-card";
+
+      const hdr = document.createElement("div");
+      hdr.className = "folder-hdr";
+      const isOpen = idx < 4;
+      hdr.innerHTML = `<span>▾ ${{folder.name === "(root)" ? "/ (root)" : folder.name + "/"}}</span><span class="folder-count">${{folder.files.length}}</span>`;
+
+      const list = document.createElement("div");
+      list.className = isOpen ? "file-list" : "file-list collapsed";
+
+      hdr.onclick = () => {{
+        const collapsed = list.classList.toggle("collapsed");
+        hdr.querySelector("span").textContent = (collapsed ? "▸ " : "▾ ") + (folder.name === "(root)" ? "/ (root)" : folder.name + "/");
+      }};
+
+      if (folder.files.length === 0) {{
+        const empty = document.createElement("div");
+        empty.style.cssText = "font-size:11px;opacity:0.75;padding:4px 6px;";
+        empty.textContent = "Empty or excluded files only";
+        list.appendChild(empty);
+      }} else {{
+        folder.files.forEach((filePath) => {{
+          const row = document.createElement("div");
+          row.className = "file-item";
+          const shortName = filePath.includes("/") ? filePath.split("/").slice(1).join("/") : filePath;
+          const isEp = entrySet.has(filePath);
+          row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;">${{shortName}}</span>` + (isEp ? '<span class="ep-tag">ENTRY</span>' : "");
+          row.onclick = (e) => {{
+            e.stopPropagation();
+            document.querySelectorAll(".file-item.selected").forEach(el => el.classList.remove("selected"));
+            row.classList.add("selected");
+            const meta = DATA.fileMeta[filePath];
+            document.getElementById("inspTitle").textContent = "File: " + filePath + (isEp ? " [Entry Point]" : "");
+            if (meta) {{
+              document.getElementById("inspBody").textContent = meta.role + " — " + meta.description;
+            }} else if (isEp) {{
+              document.getElementById("inspBody").textContent = "Application entry point detected in repository.";
+            }} else {{
+              document.getElementById("inspBody").textContent = "Source/config file inside " + (folder.name === "(root)" ? "repository root." : folder.name + "/ folder.");
+            }}
+          }};
+          list.appendChild(row);
+        }});
+      }}
+
+      card.appendChild(hdr);
+      card.appendChild(list);
+      grid.appendChild(card);
+    }});
+  }}
+
+  function toggleAll(expand) {{
+    document.querySelectorAll(".folder-card").forEach(card => {{
+      const list = card.querySelector(".file-list");
+      const label = card.querySelector(".folder-hdr span");
+      if (expand) {{
+        list.classList.remove("collapsed");
+        label.textContent = label.textContent.replace(/^▸/, "▾");
+      }} else {{
+        list.classList.add("collapsed");
+        label.textContent = label.textContent.replace(/^▾/, "▸");
+      }}
+    }});
+  }}
+
+  render();
+</script>
+</body>
+</html>
+"""
+
+
+def render_repository_explorer_section(report: InvestigationReport, theme_mode: str = "light") -> None:
+    """Render Repository Explorer view (Section C) with interactive visual architecture diagram."""
     st.markdown(
-        f'<div class="nb-card"><strong>Structure Summary</strong><p style="margin:0.35rem 0 0 0;">'
-        f"{html.escape(report.project_structure_summary or 'No structure summary available.')}</p></div>",
+        f'<div class="nb-card"><strong>Structure Summary</strong>'
+        f'<p style="margin:0.35rem 0 0 0;">{html.escape(report.project_structure_summary or "No structure summary available.")}</p>'
+        f'<p class="nb-muted" style="margin:0.35rem 0 0 0;">'
+        f'Scanned files: <strong>{report.file_count}</strong> &nbsp;|&nbsp; '
+        f'Directories: <strong>{report.directory_count}</strong></p>'
+        f"</div>",
         unsafe_allow_html=True,
+    )
+
+    st.subheader("Interactive Architecture & Folder Diagram")
+    st_components.html(
+        _build_interactive_architecture_html(report, theme_mode=theme_mode),
+        height=480,
+        scrolling=True,
     )
 
     c1, c2 = st.columns(2)
@@ -269,8 +500,12 @@ def render_repository_explorer_section(report: InvestigationReport) -> None:
         else:
             st.caption("No key file summaries recorded.")
 
+    if report.files_preview:
+        with st.expander(f"Repository File List ({len(report.files_preview)} shown)", expanded=False):
+            st.code("\n".join(report.files_preview), language="text")
+
     if report.component_communication or report.architecture_maintainability:
-        st.subheader("Architecture & Maintainability")
+        st.subheader("Project Architecture")
         if report.component_communication:
             st.markdown(f"**How Components Communicate:** {report.component_communication}")
         if report.architecture_maintainability:
@@ -291,47 +526,76 @@ def render_repository_explorer_section(report: InvestigationReport) -> None:
 
 
 def render_issues_and_loopholes_section(report: InvestigationReport) -> None:
-    """Render Issues & Loopholes view (Sections D, E, F) with severity/priority filters."""
-    st.header("Issues & Loopholes")
+    """Render Issues & Loopholes view (Sections D, E, F) with severity and category filters."""
+    loophole_categories = sorted({item.category for item in report.loopholes_and_weaknesses})
+    category_options = ["Confirmed Problems", "Potential Weaknesses", "Improvement Opportunities"] + [
+        c for c in loophole_categories if c not in {"Confirmed Problems", "Potential Weaknesses", "Improvement Opportunities"}
+    ]
 
-    sev_filter = st.multiselect(
-        "Filter by Severity / Priority",
-        options=["critical", "high", "medium", "low", "info"],
-        default=["critical", "high", "medium", "low", "info"],
-    )
+    f_col1, f_col2 = st.columns(2)
+    with f_col1:
+        sev_filter = st.multiselect(
+            "Filter by Severity / Priority",
+            options=["critical", "high", "medium", "low", "info"],
+            default=["critical", "high", "medium", "low", "info"],
+            key="issues_severity_filter",
+        )
+    with f_col2:
+        cat_filter = st.multiselect(
+            "Filter by Issue Category",
+            options=category_options,
+            default=category_options,
+            key="issues_category_filter",
+        )
 
-    st.subheader("What Is Wrong With This Project")
-    if report.detailed_issues:
-        filtered = [i for i in report.detailed_issues if i.priority in sev_filter]
-        for issue in filtered:
-            bg, fg = _SEVERITY_STYLES.get(issue.priority, ("#E5E7EB", "#111111"))
-            with st.expander(f"[{issue.priority.upper()}] {issue.problem} ({issue.status})", expanded=True):
-                st.markdown(
-                    f"{_badge_html(issue.priority, bg=bg, fg=fg)}{_badge_html(issue.status, bg='#DBEAFE')}",
-                    unsafe_allow_html=True,
-                )
-                st.markdown(f"**Simple Explanation:** {issue.simple_explanation}")
-                st.markdown(f"**Why It Matters:** {issue.why_it_matters}")
-                st.markdown(f"**Recommended Solution:** {issue.recommended_solution}")
-                for ev in issue.evidence:
-                    st.markdown(f"- {_format_evidence_ref(ev)}")
-    elif report.technical_findings:
-        for f in [x for x in report.technical_findings if x.severity in sev_filter]:
-            bg, fg = _SEVERITY_STYLES.get(f.severity, ("#E5E7EB", "#111111"))
-            with st.expander(f"[{f.severity.upper()}] {f.title} ({f.status})", expanded=True):
-                st.markdown(
-                    f"{_badge_html(f.severity, bg=bg, fg=fg)}{_badge_html(f.status, bg='#DBEAFE')}",
-                    unsafe_allow_html=True,
-                )
-                st.write(f.description)
-                for ev in f.evidence:
-                    st.markdown(f"- {_format_evidence_ref(ev)}")
-    else:
-        st.caption("No confirmed issues recorded in this repository.")
+    if "Confirmed Problems" in cat_filter:
+        st.subheader("What Is Wrong With This Project")
+        if report.detailed_issues:
+            filtered = [i for i in report.detailed_issues if i.priority in sev_filter]
+            if not filtered:
+                st.caption("No issues match the selected severity filter.")
+            for issue in filtered:
+                bg, fg = _SEVERITY_STYLES.get(issue.priority, ("#E5E7EB", "#111111"))
+                with st.expander(f"[{issue.priority.upper()}] {issue.problem} ({issue.status})", expanded=True):
+                    st.markdown(
+                        f"{_badge_html(issue.priority, bg=bg, fg=fg)}{_badge_html(issue.status, bg='#DBEAFE')}",
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(f"**Simple Explanation:** {issue.simple_explanation}")
+                    st.markdown(f"**Why It Matters:** {issue.why_it_matters}")
+                    st.markdown(f"**Suggested Solution:** {issue.recommended_solution}")
+                    for ev in issue.evidence:
+                        st.markdown(f"- {_format_evidence_ref(ev)}")
+        elif report.technical_findings:
+            for f in [x for x in report.technical_findings if x.severity in sev_filter]:
+                bg, fg = _SEVERITY_STYLES.get(f.severity, ("#E5E7EB", "#111111"))
+                with st.expander(f"[{f.severity.upper()}] {f.title} ({f.status})", expanded=True):
+                    st.markdown(
+                        f"{_badge_html(f.severity, bg=bg, fg=fg)}{_badge_html(f.status, bg='#DBEAFE')}",
+                        unsafe_allow_html=True,
+                    )
+                    st.write(f.description)
+                    for ev in f.evidence:
+                        st.markdown(f"- {_format_evidence_ref(ev)}")
+        else:
+            st.caption("No confirmed issues recorded in this repository.")
 
     st.subheader("Loopholes & Weaknesses")
     if report.loopholes_and_weaknesses:
-        for item in [x for x in report.loopholes_and_weaknesses if x.severity in sev_filter]:
+        filtered_loopholes = [
+            x
+            for x in report.loopholes_and_weaknesses
+            if x.severity in sev_filter
+            and (
+                x.category in cat_filter
+                or (x.status == "potential_weakness" and "Potential Weaknesses" in cat_filter)
+                or (x.status == "improvement_opportunity" and "Improvement Opportunities" in cat_filter)
+                or (x.status == "confirmed" and "Confirmed Problems" in cat_filter)
+            )
+        ]
+        if not filtered_loopholes:
+            st.caption("No loopholes match the selected filters.")
+        for item in filtered_loopholes:
             bg, fg = _SEVERITY_STYLES.get(item.severity, ("#E5E7EB", "#111111"))
             with st.expander(f"[{item.severity.upper()}] {item.title} — {item.category}", expanded=False):
                 st.markdown(
@@ -340,7 +604,7 @@ def render_issues_and_loopholes_section(report: InvestigationReport) -> None:
                 )
                 st.markdown(f"**Simple Explanation:** {item.simple_explanation}")
                 st.markdown(f"**Why It Matters:** {item.why_it_matters}")
-                st.markdown(f"**Recommendation:** {item.recommendation}")
+                st.markdown(f"**Suggested Fix:** {item.recommendation}")
                 for ev in item.evidence:
                     st.markdown(f"- {_format_evidence_ref(ev)}")
     else:
@@ -354,17 +618,16 @@ def render_issues_and_loopholes_section(report: InvestigationReport) -> None:
 
 def render_development_history_section(report: InvestigationReport) -> None:
     """Render Development History view (Section J)."""
-    st.header("Development History")
     if report.development_timeline:
-        for event in report.development_timeline:
-            sha_badge = _badge_html(event.commit_sha[:10], bg="#DBEAFE") if event.commit_sha else ""
-            st.markdown(
-                f'<div class="nb-card" style="padding:0.65rem 0.9rem;margin-bottom:0.5rem;">'
-                f'{_badge_html(event.date, bg="#FFDC58")}{sha_badge}'
-                f'<span>{html.escape(event.summary)}</span>'
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+        rows = [
+            {
+                "Date": ev.date,
+                "Commit": (ev.commit_sha[:10] if ev.commit_sha else "—"),
+                "Message": ev.summary,
+            }
+            for ev in report.development_timeline
+        ]
+        st.table(rows)
     else:
         st.caption("No Git commit timeline available.")
 
@@ -381,17 +644,16 @@ def render_development_history_section(report: InvestigationReport) -> None:
 
 def render_improvements_section(report: InvestigationReport) -> None:
     """Render Categorized Improvements view (Section G)."""
-    st.header("Improvements")
     imp = report.categorized_improvements
     categories = [
         ("Essential Improvements", imp.essential, "#FCA5A5"),
-        ("Security Improvements", imp.security, "#FDBA74"),
-        ("Architecture Improvements", imp.architecture, "#DBEAFE"),
-        ("Code Quality Improvements", imp.code_quality, "#FFDC58"),
-        ("Performance Improvements", imp.performance, "#A7F3D0"),
-        ("User Experience Improvements", imp.user_experience, "#FAF7F0"),
-        ("Testing Improvements", imp.testing, "#DBEAFE"),
-        ("Documentation Improvements", imp.documentation, "#FAF7F0"),
+        ("Code Quality", imp.code_quality, "#FFDC58"),
+        ("Architecture", imp.architecture, "#DBEAFE"),
+        ("Performance", imp.performance, "#A7F3D0"),
+        ("Security", imp.security, "#FDBA74"),
+        ("User Experience", imp.user_experience, "#FAF7F0"),
+        ("Testing", imp.testing, "#DBEAFE"),
+        ("Documentation", imp.documentation, "#FAF7F0"),
     ]
     any_shown = False
     for title, items, bg in categories:
@@ -411,7 +673,6 @@ def render_improvements_section(report: InvestigationReport) -> None:
 
 def render_feature_suggestions_section(report: InvestigationReport) -> None:
     """Render Feature Suggestions view (Section H)."""
-    st.header("Feature Suggestions")
     if not report.feature_suggestions:
         st.caption("No feature suggestions generated.")
         return
@@ -422,8 +683,8 @@ def render_feature_suggestions_section(report: InvestigationReport) -> None:
             f'{_badge_html(f"Difficulty: {feat.difficulty}", bg="#DBEAFE")}'
             f'<strong>{html.escape(feat.name)}</strong>'
             f'<p style="margin:0.4rem 0 0.25rem 0;">{html.escape(feat.description)}</p>'
-            f'<p class="nb-muted" style="margin:0;"><strong>Why useful:</strong> {html.escape(feat.usefulness)}<br>'
-            f'<strong>Where it fits:</strong> <code>{html.escape(feat.integration_location)}</code></p>'
+            f'<p class="nb-muted" style="margin:0;"><strong>Benefits:</strong> {html.escape(feat.usefulness)}<br>'
+            f'<strong>How it fits:</strong> <code>{html.escape(feat.integration_location)}</code></p>'
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -431,11 +692,16 @@ def render_feature_suggestions_section(report: InvestigationReport) -> None:
 
 def render_recovery_roadmap_section(report: InvestigationReport) -> None:
     """Render Recovery Roadmap view (Section I)."""
-    st.header("Recovery Roadmap")
     if report.roadmap_phases:
         for phase in report.roadmap_phases:
             bg, fg = _SEVERITY_STYLES.get(phase.priority, ("#E5E7EB", "#111111"))
             tasks_html = "".join(f"<li>{html.escape(t)}</li>" for t in phase.tasks)
+            files_html = (
+                f'<p class="nb-muted" style="margin:0.25rem 0;"><strong>Relevant files:</strong> '
+                f'{", ".join(f"<code>{html.escape(f)}</code>" for f in phase.relevant_files)}</p>'
+                if phase.relevant_files
+                else ""
+            )
             st.markdown(
                 f'<div class="nb-card">'
                 f'{_badge_html(f"Phase {phase.phase_number}", bg="#FFDC58")}'
@@ -445,6 +711,7 @@ def render_recovery_roadmap_section(report: InvestigationReport) -> None:
                 f'<p style="margin:0.4rem 0 0.25rem 0;"><strong>Objective:</strong> {html.escape(phase.objective)}</p>'
                 f'<p style="margin:0 0 0.35rem 0;"><strong>Why:</strong> {html.escape(phase.reason)}</p>'
                 f'<ul style="margin:0 0 0.35rem 1.15rem;">{tasks_html}</ul>'
+                f"{files_html}"
                 f'<p class="nb-muted" style="margin:0;"><strong>Expected Outcome:</strong> {html.escape(phase.expected_outcome)}</p>'
                 f"</div>",
                 unsafe_allow_html=True,
@@ -467,37 +734,49 @@ def render_recovery_roadmap_section(report: InvestigationReport) -> None:
 
 def render_agent_activity_section(tool_logs: List[Dict[str, Any]], report: InvestigationReport) -> None:
     """Render Agent Activity view."""
-    st.header("Agent Activity")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown(f'<div class="nb-card-yellow"><strong>Agent 1 (Investigator)</strong><br>{html.escape(report.agent1_status)}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="nb-card-yellow"><strong>Investigation Agent (Agent 1)</strong><br>{html.escape(report.agent1_status)}</div>',
+            unsafe_allow_html=True,
+        )
     with c2:
-        st.markdown(f'<div class="nb-card-blue"><strong>Agent 2 (Improver)</strong><br>{html.escape(report.agent2_status)}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="nb-card-blue"><strong>Improvement Agent (Agent 2)</strong><br>{html.escape(report.agent2_status)}</div>',
+            unsafe_allow_html=True,
+        )
     with c3:
-        st.markdown(f'<div class="nb-card"><strong>Total Tool Calls</strong><br>{report.tool_calls_executed}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="nb-card"><strong>Tools Executed</strong><br>{report.tool_calls_executed}</div>',
+            unsafe_allow_html=True,
+        )
 
-    st.subheader("Tool Execution Results")
+    st.subheader("Tool Execution History")
     records = tool_logs or [r.model_dump() for r in report.tool_execution_history]
     if records:
-        for entry in records:
-            step = entry.get("step", "?")
-            agent = entry.get("agent", "investigation_agent")
-            name = entry.get("tool_name", "unknown")
-            status = entry.get("status", "unknown")
-            summary = entry.get("summary", "")
-            st.markdown(f"- **Step {step}** (`{agent}` -> `{name}`, `{status}`): {summary}")
+        rows = [
+            {
+                "Step": entry.get("step", "?"),
+                "Agent": entry.get("agent", "investigation_agent"),
+                "Tool": entry.get("tool_name", "unknown"),
+                "Status": entry.get("status", "unknown"),
+                "Duration (ms)": entry.get("duration_ms") if entry.get("duration_ms") is not None else "—",
+                "Summary": entry.get("summary", ""),
+            }
+            for entry in records
+        ]
+        st.table(rows)
     else:
         st.caption("No tool executions recorded.")
 
     if report.investigation_limitations or report.unsupported_analysis_notes:
-        st.subheader("Investigation Notes & Errors")
+        st.subheader("Errors, Warnings & Analysis Limits")
         for note in report.investigation_limitations + report.unsupported_analysis_notes:
             st.markdown(f"- {note}")
 
 
 def render_export_report_section(report: InvestigationReport) -> None:
     """Render Export Report view."""
-    st.header("Export Report")
     safe_name = report.project_name.replace(" ", "_").lower() or "investigation"
     col1, col2 = st.columns(2)
     with col1:

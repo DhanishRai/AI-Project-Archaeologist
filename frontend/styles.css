@@ -1,91 +1,190 @@
-/* Neo-Brutalism Developer Utility Theme for AI Project Archaeologist */
+/* Neo-Brutalism Developer Utility Theme (Light & Dark) for AI Project Archaeologist */
 
-.stApp {
-    background-color: #FAF7F0;
-    color: #111111;
+/* Hide Streamlit Deploy button and 3-dots main menu */
+[data-testid="stAppDeployButton"],
+.stDeployButton,
+#MainMenu,
+[data-testid="stMainMenu"] {
+    display: none !important;
+    visibility: hidden !important;
+}
+
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"] {
+    background-color: var(--nb-bg) !important;
+    color: var(--nb-text) !important;
+}
+
+[data-testid="stHeader"] {
+    border-bottom: none !important;
 }
 
 section[data-testid="stSidebar"] {
-    background-color: #FFFFFF;
-    border-right: 3px solid #111111;
+    background-color: var(--nb-surface) !important;
+    color: var(--nb-text) !important;
+    border-right: 3px solid var(--nb-border) !important;
+}
+
+section[data-testid="stSidebar"] * {
+    color: var(--nb-text);
+}
+
+.stMarkdown, .stMarkdown p, .stMarkdown li, .stCaption, label,
+[data-testid="stWidgetLabel"] p {
+    color: var(--nb-text) !important;
 }
 
 h1, h2, h3, h4 {
-    color: #111111 !important;
+    color: var(--nb-text) !important;
     font-weight: 800 !important;
     letter-spacing: -0.02em;
 }
 
 div.stButton > button,
 div.stDownloadButton > button {
-    border: 2.5px solid #111111 !important;
+    border: 2.5px solid var(--nb-border) !important;
     border-radius: 2px !important;
-    box-shadow: 4px 4px 0px #111111 !important;
+    box-shadow: 4px 4px 0px var(--nb-shadow) !important;
     font-weight: 700 !important;
-    color: #111111 !important;
     padding: 0.45rem 1rem !important;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease !important;
 }
 
 div.stButton > button[kind="primary"] {
-    background-color: #FFDC58 !important;
+    background-color: var(--nb-accent-yellow) !important;
+    color: #111111 !important;
+}
+
+div.stButton > button[kind="primary"] p {
+    color: #111111 !important;
 }
 
 div.stButton > button[kind="secondary"],
 div.stDownloadButton > button {
-    background-color: #FFFFFF !important;
+    background-color: var(--nb-surface) !important;
+    color: var(--nb-text) !important;
 }
 
-div.stButton > button:active,
-div.stDownloadButton > button:active {
-    transform: translate(2px, 2px);
-    box-shadow: 2px 2px 0px #111111 !important;
+div.stButton > button:not(:disabled):hover,
+div.stDownloadButton > button:not(:disabled):hover {
+    transform: translate(-2px, -2px) !important;
+    box-shadow: 6px 6px 0px var(--nb-shadow) !important;
+}
+
+div.stButton > button:not(:disabled):active,
+div.stDownloadButton > button:not(:disabled):active {
+    transform: translate(2px, 2px) !important;
+    box-shadow: 2px 2px 0px var(--nb-shadow) !important;
+}
+
+section[data-testid="stSidebar"] div.stButton > button {
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding: 0.38rem 0.7rem !important;
+    font-size: 0.88rem !important;
+    box-shadow: 2px 2px 0px var(--nb-shadow) !important;
+    margin-bottom: 0.1rem !important;
+}
+
+section[data-testid="stSidebar"] div.stButton > button:not(:disabled):hover {
+    transform: translate(-1px, -1px) !important;
+    box-shadow: 4px 4px 0px var(--nb-shadow) !important;
 }
 
 div[data-testid="stTextInput"] input {
-    border: 2.5px solid #111111 !important;
+    border: 2.5px solid var(--nb-border) !important;
     border-radius: 2px !important;
-    background-color: #FFFFFF !important;
-    color: #111111 !important;
+    background-color: var(--nb-surface) !important;
+    color: var(--nb-text) !important;
+}
+
+div[data-testid="stMultiSelect"] > div > div {
+    border: 2.5px solid var(--nb-border) !important;
+    border-radius: 2px !important;
+    background-color: var(--nb-surface) !important;
+    color: var(--nb-text) !important;
 }
 
 div[data-testid="stExpander"] {
-    border: 2.5px solid #111111 !important;
+    border: 2.5px solid var(--nb-border) !important;
     border-radius: 2px !important;
-    background-color: #FFFFFF !important;
-    box-shadow: 4px 4px 0px #111111 !important;
+    background-color: var(--nb-surface) !important;
+    color: var(--nb-text) !important;
+    box-shadow: 4px 4px 0px var(--nb-shadow) !important;
     margin-bottom: 0.75rem;
+    transition: transform 0.14s ease, box-shadow 0.14s ease !important;
 }
 
-.nb-card {
-    background: #FFFFFF;
-    border: 2.5px solid #111111;
+div[data-testid="stExpander"]:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0px var(--nb-shadow) !important;
+}
+
+table, [data-testid="stTable"] table {
+    background-color: var(--nb-surface) !important;
+    color: var(--nb-text) !important;
+    border: 2px solid var(--nb-border) !important;
+}
+
+th, td {
+    color: var(--nb-text) !important;
+    border-color: var(--nb-border) !important;
+}
+
+.nb-card, .nb-step-card {
+    background: var(--nb-surface);
+    color: var(--nb-text);
+    border: 2.5px solid var(--nb-border);
     border-radius: 2px;
-    box-shadow: 4px 4px 0px #111111;
+    box-shadow: 4px 4px 0px var(--nb-shadow);
     padding: 1rem 1.15rem;
     margin-bottom: 0.9rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nb-step-card {
+    min-height: 165px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.nb-card:hover, .nb-step-card:hover,
+.nb-card-yellow:hover, .nb-card-blue:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0px var(--nb-shadow);
 }
 
 .nb-card-yellow {
-    background: #FFDC58;
-    border: 2.5px solid #111111;
+    background: var(--nb-accent-yellow);
+    color: #111111;
+    border: 2.5px solid var(--nb-border);
     border-radius: 2px;
-    box-shadow: 4px 4px 0px #111111;
+    box-shadow: 4px 4px 0px var(--nb-shadow);
     padding: 1rem 1.15rem;
     margin-bottom: 0.9rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .nb-card-blue {
-    background: #DBEAFE;
-    border: 2.5px solid #111111;
+    background: var(--nb-accent-blue);
+    color: #111111;
+    border: 2.5px solid var(--nb-border);
     border-radius: 2px;
-    box-shadow: 4px 4px 0px #111111;
+    box-shadow: 4px 4px 0px var(--nb-shadow);
     padding: 1rem 1.15rem;
     margin-bottom: 0.9rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nb-card-yellow *, .nb-card-blue * {
+    color: #111111 !important;
 }
 
 .nb-badge {
     display: inline-block;
-    border: 2px solid #111111;
+    border: 2px solid var(--nb-border);
     border-radius: 2px;
     padding: 0.1rem 0.5rem;
     font-size: 0.75rem;
@@ -93,23 +192,54 @@ div[data-testid="stExpander"] {
     text-transform: uppercase;
     margin-right: 0.35rem;
     font-family: monospace;
+    color: #111111;
 }
 
 .nb-chip {
     display: inline-block;
-    background: #FAF7F0;
-    border: 2px solid #111111;
+    background: var(--nb-bg);
+    color: var(--nb-text);
+    border: 2px solid var(--nb-border);
     border-radius: 2px;
     padding: 0.18rem 0.55rem;
     font-size: 0.82rem;
     font-weight: 700;
     font-family: monospace;
     margin: 0.15rem 0.3rem 0.15rem 0;
+    transition: transform 0.12s ease;
+}
+
+.nb-chip:hover {
+    transform: translate(-1px, -1px);
 }
 
 .nb-muted {
-    color: #374151;
+    color: var(--nb-muted);
     font-size: 0.9rem;
+}
+
+.nb-nav-group {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--nb-muted);
+    margin: 0.65rem 0 0.25rem 0;
+    text-transform: uppercase;
+}
+
+.nb-top-header {
+    background: var(--nb-surface);
+    color: var(--nb-text);
+    border: 2.5px solid var(--nb-border);
+    border-radius: 2px;
+    box-shadow: 4px 4px 0px var(--nb-shadow);
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
 
 .nb-hero-title {
@@ -117,13 +247,12 @@ div[data-testid="stExpander"] {
     font-weight: 900;
     line-height: 1.1;
     margin: 0.35rem 0 0.75rem 0;
-    color: #111111;
+    color: var(--nb-text);
 }
 
 .nb-hero-sub {
     font-size: 1.1rem;
     line-height: 1.5;
-    color: #1F2937;
+    color: var(--nb-muted);
     margin-bottom: 1rem;
 }
-
